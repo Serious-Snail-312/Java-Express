@@ -1,0 +1,1528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Java Express</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #f7f4ef;
+  --surface: #ffffff;
+  --ink: #1e1a16;
+  --muted: #7a7068;
+  --rule: #e0d9d0;
+  --crimson: #7a1020;
+  --app-height: min(1000px, 100dvh);
+  --toolbar-height: 46px;
+  --strip-height: 72px;
+  --body-height: calc(var(--app-height) - var(--toolbar-height) - var(--strip-height));
+  --font-body: Georgia, 'Times New Roman', serif;
+  --font-ui: 'Trebuchet MS', Geneva, sans-serif;
+}
+
+html, body {
+  height: var(--app-height);
+  overflow: hidden;
+  font-family: var(--font-body);
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.app {
+  height: var(--app-height);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Toolbar ─────────────────────────────────── */
+.toolbar {
+  height: var(--toolbar-height);
+  flex-shrink: 0;
+  background: var(--crimson);
+  color: white;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.toolbar h1 {
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: -0.01em;
+}
+.toolbar-btns { display: flex; gap: 8px; }
+.btn {
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 5px 14px;
+  border-radius: 3px;
+  border: none;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.btn-analyze { background: white; color: var(--crimson); }
+.btn-analyze:hover { background: #f0e8e8; }
+.btn-clear {
+  background: transparent;
+  color: rgba(255,255,255,0.85);
+  border: 1.5px solid rgba(255,255,255,0.35);
+}
+.btn-clear:hover { background: rgba(255,255,255,0.12); }
+
+/* ── Top strip ───────────────────────────────── */
+.top-strip {
+  height: var(--strip-height);
+  flex-shrink: 0;
+  display: flex;
+  align-items: stretch;
+  border-bottom: 1.5px solid var(--rule);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+/* Left half: doc stats */
+.strip-left {
+  flex: 0 0 50%;
+  display: flex;
+  align-items: stretch;
+  border-right: 1.5px solid var(--rule);
+  overflow: hidden;
+}
+
+/* Right half: sent-len mini-chart + POS */
+.strip-right {
+  flex: 0 0 50%;
+  display: flex;
+  align-items: stretch;
+  overflow: hidden;
+  min-width: 0;
+}
+
+/* Doc stats cells */
+.strip-stat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 6px 10px;
+  border-right: 1px solid var(--rule);
+  min-width: 0;
+}
+.strip-stat:last-child { border-right: none; }
+.strip-stat-value {
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--crimson);
+  line-height: 1;
+  margin-bottom: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.strip-stat-label {
+  font-family: var(--font-ui);
+  font-size: 8px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* Sentence-length mini-chart — equal half of right strip */
+.strip-sentlen {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 8px 10px 6px;
+  border-right: 1px solid var(--rule);
+  gap: 3px;
+  min-width: 0;
+}
+.strip-sentlen-label {
+  font-family: var(--font-ui);
+  font-size: 8px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+  margin-bottom: 1px;
+}
+.strip-sentlen-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 38px;
+}
+.strip-sentlen-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  height: 100%;
+  justify-content: flex-end;
+}
+.strip-sentlen-bar {
+  width: 100%;
+  background: #c4a882;
+  border-radius: 2px 2px 0 0;
+  min-height: 2px;
+  transition: height 0.4s ease;
+}
+.strip-sentlen-barlabel {
+  font-family: var(--font-ui);
+  font-size: 6px;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+/* POS bars — takes remaining right-half space */
+.strip-pos {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 12px;
+  min-width: 0;
+}
+.strip-pos-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.strip-pos-label {
+  font-family: var(--font-ui);
+  font-size: 8.5px;
+  color: var(--muted);
+  width: 48px;
+  flex-shrink: 0;
+}
+.strip-pos-track {
+  flex: 1;
+  height: 5px;
+  background: var(--rule);
+  border-radius: 3px;
+  overflow: hidden;
+  min-width: 0;
+}
+.strip-pos-fill { height: 100%; border-radius: 3px; transition: width 0.4s ease; }
+.pos-noun { background: #9bc4e2; }
+.pos-verb { background: #f4a261; }
+.pos-adj  { background: #90c87a; }
+.pos-adv  { background: #e07aaa; }
+.strip-pos-pct {
+  font-family: var(--font-ui);
+  font-size: 8.5px;
+  color: var(--muted);
+  width: 24px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.strip-empty {
+  font-family: var(--font-ui);
+  font-size: 10px;
+  color: #ccc;
+  font-style: italic;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+/* ── Main body ───────────────────────────────── */
+.main {
+  height: var(--body-height);
+  display: grid;
+  grid-template-columns: 1fr 292px;
+  overflow: hidden;
+}
+
+/* ── Editor pane ─────────────────────────────── */
+.editor-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 18px;
+  border-right: 1.5px solid var(--rule);
+  overflow: hidden;
+  height: 100%;
+}
+.editor-label {
+  font-family: var(--font-ui);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 700;
+  flex-shrink: 0;
+}
+#editor {
+  flex: 1;
+  font-family: var(--font-body);
+  font-size: 14.5px;
+  line-height: 1.75;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1.5px solid var(--rule);
+  border-radius: 5px;
+  padding: 14px 20px;
+  outline: none;
+  overflow-y: auto;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+  cursor: text;
+  min-height: 0;
+}
+#editor:empty::before {
+  content: 'Paste or type your text here. Analysis runs automatically on paste, or click Analyze\2026';
+  color: #bbb;
+  font-style: italic;
+  pointer-events: none;
+}
+#editor:focus { border-color: #c0a898; }
+
+/* Highlights */
+.hl-stopword  { background: rgba(255,220,180,0.55); border-radius: 2px; }
+.hl-predicate { background: rgba(180,220,255,0.60); border-radius: 2px; }
+.hl-passive   { background: rgba(255,200,220,0.55); border-radius: 2px; }
+.hl-filler    { background: rgba(220,200,255,0.55); border-radius: 2px; }
+.hl-nominal   { background: rgba(255,240,160,0.65); border-radius: 2px; }
+.hl-adverb    { background: rgba(200,235,215,0.65); border-radius: 2px; }
+/* Sentence type: three distinct colors */
+.hl-sent-simple   { background: rgba(180,230,180,0.35); border-radius: 2px; }
+.hl-sent-compound { background: rgba(140,195,255,0.30); border-radius: 2px; }
+.hl-sent-complex  { background: rgba(255,210,120,0.35); border-radius: 2px; }
+
+/* ── Side panel ──────────────────────────────── */
+.side-panel {
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 10px 10px 20px;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.side-panel::-webkit-scrollbar { width: 4px; }
+.side-panel::-webkit-scrollbar-track { background: transparent; }
+.side-panel::-webkit-scrollbar-thumb { background: var(--rule); border-radius: 2px; }
+
+.panel-section {
+  background: var(--surface);
+  border: 1.5px solid var(--rule);
+  border-radius: 5px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.panel-section-title {
+  font-family: var(--font-ui);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--rule);
+  background: #faf8f5;
+}
+
+/* ── Toggles ─────────────────────────────────── */
+.toggles { padding: 7px 11px; display: flex; flex-direction: column; gap: 5px; }
+.toggle-row { display: flex; align-items: center; gap: 6px; }
+.toggle-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  color: var(--ink);
+  cursor: pointer;
+  flex: 1;
+}
+.toggle-swatch {
+  width: 11px; height: 11px;
+  border-radius: 2px;
+  flex-shrink: 0;
+  border: 1px solid rgba(0,0,0,0.1);
+}
+.toggle-count {
+  font-family: var(--font-ui);
+  font-size: 9.5px;
+  color: var(--muted);
+  min-width: 22px;
+  text-align: right;
+}
+.switch { position: relative; width: 30px; height: 17px; flex-shrink: 0; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.switch-track {
+  position: absolute; inset: 0;
+  background: #d0c8be; border-radius: 9px;
+  cursor: pointer; transition: background 0.2s;
+}
+.switch input:checked + .switch-track { background: var(--crimson); }
+.switch-track::after {
+  content: '';
+  position: absolute; left: 2px; top: 1.5px;
+  width: 14px; height: 14px;
+  background: white; border-radius: 50%;
+  transition: transform 0.2s;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+}
+.switch input:checked + .switch-track::after { transform: translateX(13px); }
+
+/* ── MFD panel ───────────────────────────────── */
+.mfd-wrap { padding: 8px 11px; display: flex; flex-direction: column; gap: 7px; }
+.mfd-density {
+  font-family: var(--font-ui);
+  font-size: 9px;
+  color: var(--muted);
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--rule);
+  display: flex;
+  justify-content: space-between;
+}
+.mfd-density-val { font-weight: 700; color: var(--ink); }
+.mfd-row { display: flex; flex-direction: column; gap: 2px; }
+.mfd-row-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.mfd-foundation-name {
+  font-family: var(--font-ui);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.mfd-foundation-count {
+  font-family: var(--font-ui);
+  font-size: 9px;
+  color: var(--muted);
+}
+/* Bidirectional track: vice grows leftward (red), virtue grows rightward (green) */
+.mfd-track {
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  display: flex;
+  position: relative;
+  background: var(--rule);
+}
+.mfd-track-inner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+.mfd-vice-bar {
+  height: 100%;
+  background: #c47a7a;
+  transition: width 0.4s ease;
+  border-radius: 3px 0 0 3px;
+  margin-left: auto; /* pushes it to center */
+  flex-shrink: 0;
+}
+.mfd-center-line {
+  width: 1px;
+  flex-shrink: 0;
+  background: rgba(0,0,0,0.12);
+  align-self: stretch;
+}
+.mfd-virtue-bar {
+  height: 100%;
+  background: #7aab7a;
+  transition: width 0.4s ease;
+  border-radius: 0 3px 3px 0;
+  flex-shrink: 0;
+}
+.mfd-sub {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-ui);
+  font-size: 8px;
+  color: var(--muted);
+}
+.mfd-sub-vice   { color: #a05050; }
+.mfd-sub-virtue { color: #4a8a4a; }
+
+/* ── Readability ─────────────────────────────── */
+.readability-wrap { padding: 9px 11px; display: flex; flex-direction: column; gap: 8px; }
+.readability-row  { display: flex; flex-direction: column; gap: 3px; }
+.readability-row-header { display: flex; justify-content: space-between; align-items: baseline; }
+.readability-name { font-family: var(--font-ui); font-size: 10px; font-weight: 700; color: var(--ink); }
+.readability-score-val { font-family: var(--font-ui); font-size: 10px; color: var(--crimson); font-weight: 700; }
+.readability-track {
+  height: 7px;
+  background: linear-gradient(to right, #a8d5a2, #f9e07a, #e8a090);
+  border-radius: 4px;
+  position: relative;
+}
+.readability-needle {
+  position: absolute; top: -4px;
+  width: 14px; height: 14px;
+  background: var(--crimson);
+  border: 2px solid white; border-radius: 50%;
+  transform: translateX(-50%);
+  transition: left 0.4s ease;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+}
+.readability-axis {
+  display: flex; justify-content: space-between;
+  font-family: var(--font-ui); font-size: 8.5px; color: var(--muted);
+  margin-top: 2px;
+}
+
+/* ── TTR ─────────────────────────────────────── */
+.ttr-wrap { padding: 9px 11px; display: flex; flex-direction: column; gap: 5px; }
+.ttr-track { height: 7px; background: var(--rule); border-radius: 4px; overflow: hidden; }
+.ttr-fill {
+  height: 100%;
+  background: linear-gradient(to right, #e8c890, #90c890);
+  border-radius: 4px; transition: width 0.4s ease;
+}
+.ttr-label {
+  display: flex; justify-content: space-between;
+  font-family: var(--font-ui); font-size: 9px; color: var(--muted);
+}
+
+/* ── MFD highlights — one color per foundation ── */
+.hl-mfd-care      { background: rgba(255,220,180,0.70); border-radius: 2px; outline: 1px solid rgba(210,160,80,0.30); }
+.hl-mfd-fairness  { background: rgba(180,220,255,0.70); border-radius: 2px; outline: 1px solid rgba(80,150,220,0.30); }
+.hl-mfd-loyalty   { background: rgba(255,200,220,0.70); border-radius: 2px; outline: 1px solid rgba(210,100,140,0.30); }
+.hl-mfd-authority { background: rgba(220,200,255,0.70); border-radius: 2px; outline: 1px solid rgba(140,100,210,0.30); }
+.hl-mfd-sanctity  { background: rgba(255,240,160,0.80); border-radius: 2px; outline: 1px solid rgba(200,170,60,0.30); }
+
+/* Dimmed state for inactive highlight group */
+.panel-section.layer-inactive { opacity: 0.42; pointer-events: none; }
+
+/* ── Empty state ─────────────────────────────── */
+.empty-state {
+  text-align: center; padding: 14px 12px;
+  font-family: var(--font-ui); font-size: 10px;
+  color: #ccc; font-style: italic;
+}
+
+/* ── Help drawer ─────────────────────────────── */
+.app { position: relative; }
+
+.btn-help {
+  background: #ffffff;
+  color: #800000;
+  font-size: 14px;
+  font-weight: 700;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  flex-shrink: 0;
+  line-height: 1;
+  transition: background 0.15s;
+}
+.btn-help:hover { background: #f0e8e8; }
+
+.help-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(30,26,22,0.32);
+  z-index: 100;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s;
+}
+.help-overlay.open { opacity: 1; pointer-events: all; }
+
+.help-drawer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 310px;
+  height: 100%;
+  background: var(--surface);
+  border-right: 1.5px solid var(--rule);
+  z-index: 101;
+  display: flex;
+  flex-direction: column;
+  transform: translateX(-100%);
+  transition: transform 0.25s ease;
+  overflow: hidden;
+  box-shadow: 3px 0 18px rgba(0,0,0,0.10);
+}
+.help-drawer.open { transform: translateX(0); }
+
+.help-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  height: var(--toolbar-height);
+  background: #800000;
+  flex-shrink: 0;
+}
+.help-drawer-title {
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 700;
+  font-style: italic;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+}
+.help-drawer-close {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 20px;
+  color: #ffffff;
+  line-height: 1;
+  padding: 0 2px;
+  opacity: 0.6;
+  transition: opacity 0.15s;
+}
+.help-drawer-close:hover { opacity: 1; }
+
+.help-drawer-body {
+  overflow-y: auto;
+  flex: 1;
+  padding: 16px 16px 28px;
+}
+.help-drawer-body::-webkit-scrollbar { width: 4px; }
+.help-drawer-body::-webkit-scrollbar-track { background: transparent; }
+.help-drawer-body::-webkit-scrollbar-thumb { background: var(--rule); border-radius: 2px; }
+
+.help-group {
+  margin-bottom: 20px;
+}
+.help-group:last-child { margin-bottom: 0; }
+.help-group-title {
+  font-family: var(--font-ui);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #800000;
+  margin-bottom: 9px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--rule);
+}
+.help-item {
+  margin-bottom: 10px;
+}
+.help-item:last-child { margin-bottom: 0; }
+.help-item-label {
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 2px;
+}
+.help-item-desc {
+  font-family: var(--font-ui);
+  font-size: 10px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="toolbar">
+    <button class="btn-help" onclick="toggleHelp()" title="How to use this tool">?</button>
+    <h1>Java Express</h1>
+    <div class="toolbar-btns">
+      <button class="btn btn-analyze" onclick="analyze()">Analyze</button>
+      <button class="btn btn-clear" onclick="clearAll()">Clear</button>
+    </div>
+  </div>
+
+  <!-- Help overlay + drawer -->
+  <div class="help-overlay" id="help-overlay" onclick="toggleHelp()"></div>
+  <div class="help-drawer" id="help-drawer">
+    <div class="help-drawer-header">
+      <span class="help-drawer-title">How to use Java Express</span>
+      <button class="help-drawer-close" onclick="toggleHelp()" title="Close">&times;</button>
+    </div>
+    <div class="help-drawer-body">
+
+      <div class="help-group">
+        <div class="help-group-title">Stats Bar</div>
+        <div class="help-item">
+          <div class="help-item-label">Words / Sentences / Avg Length / Unique Words</div>
+          <div class="help-item-desc">Updated automatically each time you run analysis. <em>Avg Length</em> is average words per sentence. <em>Unique Words</em> counts distinct vocabulary tokens regardless of frequency.</div>
+        </div>
+        <div class="help-item">
+          <div class="help-item-label">Sent. Length</div>
+          <div class="help-item-desc">A mini bar chart bucketing your sentences into four length ranges: Short (&lt;10 words), Medium (10–20), Long (21–35), and Very Long (36+). Taller bars mean more sentences in that bucket. Policy writing generally clusters in the Medium and Long ranges.</div>
+        </div>
+        <div class="help-item">
+          <div class="help-item-label">Part of Speech (Nouns / Verbs / Adjs / Advs)</div>
+          <div class="help-item-desc">Estimated share of content words by grammatical class, using suffix rules. High noun ratios are typical of formal, bureaucratic prose; high verb ratios signal more action-oriented writing.</div>
+        </div>
+      </div>
+
+      <div class="help-group">
+        <div class="help-group-title">Highlight Layers</div>
+        <div class="help-item-desc" style="margin-bottom:9px;">Toggle individual layers on or off with each switch. The master switch at the top of the panel turns all layers on or off at once. Layers are mutually exclusive with the MFD highlights — enabling one group disables the other.</div>
+        <div class="help-item">
+          <div class="help-item-label">Stopwords</div>
+          <div class="help-item-desc">Function words — articles, prepositions, pronouns, conjunctions — that carry little semantic weight. Highlighted to help you see how much structural "glue" is present relative to meaningful content words.</div>
+        </div>
+        <div class="help-item">
+          <div class="help-item-label">Deep Predicates</div>
+          <div class="help-item-desc">Verbs in sentences where the main verb is buried four or more words from the subject. Long subject–verb distance forces readers to hold more in working memory before reaching the action. The count reflects how many sentences have this pattern.</div>
+        </div>
+        <div class="help-item">
+          <div class="help-item-label">Sentence: Simple / Compound / Complex</div>
+          <div class="help-item-desc">Classifies each sentence by structure. <em>Simple</em> sentences contain one independent clause (green). <em>Compound</em> sentences join two independent clauses with a coordinating conjunction such as <em>and</em> or <em>but</em> (blue). <em>Complex</em> sentences contain a subordinate clause introduced by words such as <em>because</em>, <em>although</em>, or <em>which</em> (amber). Each type has its own toggle. A varied mix generally aids reader comprehension; over-reliance on complex sentences can obscure the main point.</div>
+        </div>
+        <div class="help-item">
+          <div class="help-item-label">Passive Voice</div>
+          <div class="help-item-desc">Sentences in which the grammatical subject receives the action rather than performing it — for example, "Funding was cut" rather than "The district cut funding." Passive constructions can obscure accountability in policy writing.</div>
+        </div>
+        <div class="help-item">
+          <div class="help-item-label">Filler Words</div>
+          <div class="help-item-desc">Hedging adverbs and intensifiers — words like <em>basically</em>, <em>essentially</em>, <em>clearly</em>, and <em>arguably</em> — that typically add length without adding precision. Their presence often signals uncertainty or padding.</div>
+        </div>
+        <div class="help-item">
+          <div class="help-item-label">Nominalizations</div>
+          <div class="help-item-desc">Verbs or adjectives converted into nouns via suffixes such as <em>-tion</em>, <em>-ment</em>, or <em>-ity</em> — for example, "the implementation of" instead of "implementing." Heavy nominalization is a hallmark of bureaucratic prose and tends to weaken agency and clarity.</div>
+        </div>
+        <div class="help-item">
+          <div class="help-item-label">Adverbs</div>
+          <div class="help-item-desc">Words ending in <em>-ly</em> that modify verbs or adjectives. Some adverbs are precise and necessary; others — particularly intensifiers like <em>very</em> or <em>extremely</em> — can often be cut or replaced with a stronger word choice.</div>
+        </div>
+      </div>
+
+      <div class="help-group">
+        <div class="help-group-title">Moral Foundations (MFD 2.0)</div>
+        <div class="help-item-desc" style="margin-bottom:9px;">Scans your text against the Moral Foundations Dictionary, a research lexicon mapping words to five moral dimensions used in political psychology. Toggle highlights on to see which words activate each foundation. The bar for each foundation shows the balance of virtue-coded (green, right) versus vice-coded (red, left) language. <em>Density</em> is the share of all words matching any foundation.</div>
+        <div class="help-item">
+          <div class="help-item-label">Care / Harm</div>
+          <div class="help-item-desc">Language about protecting, nurturing, or injuring people — empathy, compassion, suffering, cruelty.</div>
+        </div>
+        <div class="help-item">
+          <div class="help-item-label">Fairness / Cheating</div>
+          <div class="help-item-desc">Language about justice, equity, and reciprocity — rights, equality, fraud, discrimination.</div>
+        </div>
+        <div class="help-item">
+          <div class="help-item-label">Loyalty / Betrayal</div>
+          <div class="help-item-desc">Language about group solidarity, patriotism, and defection — community, unity, treason, betrayal.</div>
+        </div>
+        <div class="help-item">
+          <div class="help-item-label">Authority / Subversion</div>
+          <div class="help-item-desc">Language about hierarchy, tradition, and legitimacy — leadership, obedience, rebellion, disorder.</div>
+        </div>
+        <div class="help-item">
+          <div class="help-item-label">Sanctity / Degradation</div>
+          <div class="help-item-desc">Language about purity, sanctity, and contamination — sacred, clean, corrupt, degradation.</div>
+        </div>
+      </div>
+
+      <div class="help-group">
+        <div class="help-group-title">Readability</div>
+        <div class="help-item">
+          <div class="help-item-label">SMOG</div>
+          <div class="help-item-desc">Estimates the U.S. grade level a reader needs to understand your text, based on the density of words with three or more syllables. Designed for health and public-policy documents. Works best with 30 or more sentences; the sentence count is shown when below that threshold.</div>
+        </div>
+        <div class="help-item">
+          <div class="help-item-label">Gunning Fog</div>
+          <div class="help-item-desc">A second grade-level estimate that combines average sentence length with the proportion of complex words. The needle on the gradient track moves from accessible (green, left) toward post-graduate (red, right). Most general-audience policy writing aims for grades 10–12.</div>
+        </div>
+      </div>
+
+      <div class="help-group">
+        <div class="help-group-title">Vocabulary Variety (TTR)</div>
+        <div class="help-item-desc">Type-Token Ratio: the number of unique words divided by total words, expressed as a percentage. A higher score means more varied vocabulary; a lower score means more repetition. In longer documents TTR naturally falls, so use it comparatively across texts of similar length rather than as an absolute target.</div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Stats + Sent-len + POS strip -->
+  <div class="top-strip" id="top-strip">
+    <!-- Left half: doc stats -->
+    <div class="strip-left">
+      <div class="strip-stat" id="strip-words">
+        <div class="strip-stat-value">—</div>
+        <div class="strip-stat-label">Words</div>
+      </div>
+      <div class="strip-stat" id="strip-sents">
+        <div class="strip-stat-value">—</div>
+        <div class="strip-stat-label">Sentences</div>
+      </div>
+      <div class="strip-stat" id="strip-avg">
+        <div class="strip-stat-value">—</div>
+        <div class="strip-stat-label">Avg Length</div>
+      </div>
+      <div class="strip-stat" id="strip-unique">
+        <div class="strip-stat-value">—</div>
+        <div class="strip-stat-label">Unique Words</div>
+      </div>
+    </div>
+    <!-- Right half: sent-len mini-chart + POS -->
+    <div class="strip-right">
+      <div class="strip-sentlen" id="strip-sentlen">
+        <div class="strip-empty" style="font-size:9px;">—</div>
+      </div>
+      <div class="strip-pos" id="strip-pos">
+        <div class="strip-empty">Run analysis to see breakdown.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="main">
+
+    <div class="editor-pane">
+      <div class="editor-label">Your text</div>
+      <div id="editor" contenteditable="true" spellcheck="true"></div>
+    </div>
+
+    <div class="side-panel">
+
+      <div class="panel-section" id="panel-layers">
+        <div class="panel-section-title" style="display:flex;justify-content:space-between;align-items:center;">
+          <span>Highlight Layers</span>
+          <label class="switch" style="margin-left:6px;" title="Toggle highlight layers">
+            <input type="checkbox" id="master-layers" checked onchange="onMasterToggle('layers', this.checked)">
+            <span class="switch-track"></span>
+          </label>
+        </div>
+        <div class="toggles" id="toggles-container">
+          <div class="empty-state">Run analysis to enable.</div>
+        </div>
+      </div>
+
+      <div class="panel-section" id="panel-mfd">
+        <div class="panel-section-title" style="display:flex;justify-content:space-between;align-items:center;">
+          <span>Moral Foundations (MFD 2.0)</span>
+          <label class="switch" style="margin-left:6px;" title="Toggle MFD highlights">
+            <input type="checkbox" id="master-mfd" onchange="onMasterToggle('mfd', this.checked)">
+            <span class="switch-track"></span>
+          </label>
+        </div>
+        <div class="mfd-wrap" id="mfd-wrap">
+          <div class="empty-state">Run analysis to see foundations.</div>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="panel-section-title">Readability</div>
+        <div class="readability-wrap" id="readability-wrap">
+          <div class="empty-state">Run analysis to see scores.</div>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="panel-section-title">Vocabulary Variety (TTR)</div>
+        <div class="ttr-wrap" id="ttr-wrap">
+          <div class="empty-state">Run analysis to see score.</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  MFD 2.0  —  extracted directly from .wmodel file
+// ═══════════════════════════════════════════════════════
+const MFD_RAW = {"CARE.VIRTUE":{"singles":["alleviate","alleviated","alleviates","alleviating","alleviation","altruism","altruist","beneficence","beneficiary","benefit","benefits","benefitted","benefitting","benevolence","benevolent","care","cared","caregiver","cares","caring","caringly","charitable","charity","child","childbearing","childbirth","childcare","childhood","clothe","comfort","comforted","comforting","compassion","compassionate","compassionately","condolence","condolences","console","consoled","consoles","consoling","consolingly","empathised","empathises","empathising","empathize","empathized","empathizers","empathizes","empathizing","empathy","feed","feeder","feeding","feeds","generosity","generous","generously","gentleness","heal","healed","healer","healers","healing","heals","health","healthcare","healthier","healthiness","healthy","help","helped","helper","helpers","helpful","helpfulness","helping","helps","hospitable","hospital","hospitalise","hospitalises","hospitalising","hospitality","hospitalization","hospitalize","hospitalized","hospitalizes","hospitalizing","hug","hugged","hugger","hugging","hugs","humane","kindness","love","loved","lover","loves","loving","lovingly","merciful","mercy","mommy","mother","mothered","motherhood","mothering","motherly","mothers","nurse","nursed","nursemaid","nursery","nurses","nursing","nurturance","nurture","nurtured","nurturer","nurturers","nurtures","nurturing","parenting","patient","patients","pitied","pities","pity","pitying","pityingly","protect","protected","protecter","protecters","protecting","protection","protective","protectiveness","protector","protectorate","protects","relief","relieve","relieved","reliever","relievers","relieves","relieving","rescue","rescued","rescuer","rescuers","rescues","rescuing","safe","safeguard","safekeeping","safely","safeness","safety","share","shared","sharer","shares","sharing","solace","sympathize","sympathizer","sympathizers","sympathizing","sympathy","unharmed","unharmful","vulnerability","vulnerable","warmhearted","wound","wounded","wounding","wounds"],"phrases":[]},"CARE.VICE":{"singles":["abused","abuser","abusers","abuses","abusing","ache","ached","aches","aching","achingly","afflict","afflicted","affliction","afflictions","afflicts","agonize","agonized","agonizing","agonizingly","agony","anguish","anguished","anguishes","anguishing","annihilate","annihilated","annihilates","annihilation","annihilator","assassin","assassinate","assassinated","assassinates","assassinating","assassination","assassinations","assassins","assault","assaulted","assaulter","assaulters","assaulting","assaults","attack","attacked","attacker","attackers","attacks","brutalisation","brutalise","brutalises","brutality","brutalization","brutalize","brutalized","brutalizes","brutalizing","bullied","bullies","bully","bullyboy","bullying","carnage","casualties","casualty","coldhearted","cried","crier","cries","cruel","cruelness","cruelty","crying","damage","damaged","damager","damages","damaging","destroy","destroyed","destroyer","destroyers","destroying","destroys","destruction","die","discomfort","discomforted","discomforting","discomforts","distress","distressed","distresses","distressing","distressingly","duress","endanger","endangered","endangering","endangers","exploit","exploitation","exploited","exploiter","exploiters","exploiting","exploits","fatalities","fatality","fight","fighter","fighters","fighting","fights","genocidal","genocide","genocides","harass","harassed","harasser","harassers","harasses","harassing","harassment","harm","harmed","harmful","harmfulness","harming","harms","harsh","harsher","harshness","hunger","hungered","hungering","hungers","hurt","hurtful","hurting","hurts","inflict","inflicted","inflicting","inflicts","inhospitable","inhospitality","inhuman","inhumanity","injured","injurer","injurers","injures","injuring","injurious","injury","kill","killed","killer","killers","killing","kills","malevolence","malevolent","maltreat","maltreated","maltreating","maltreatment","manhandle","manhandles","mistreat","mistreated","mistreating","mistreatment","mistreats","molest","molestation","molested","molester","molesters","molesting","molests","murder","murdered","murderer","murderers","murderess","murdering","murderous","murders","needier","neediness","needy","pain","pained","painfulness","paining","pains","persecute","persecuted","persecutes","persecuting","persecution","punch","punched","puncher","punchers","punches","punching","rape","raped","rapes","raping","rapist","rapists","ravage","ravaged","ravages","ravaging","smite","smother","smothered","smothering","smothers","sorrow","sorrowful","sorrows","stabbed","stabber","stabbers","stabbing","stabs","suffer","suffered","sufferer","sufferers","suffering","suffers","threat","threaten","threatened","threatening","threateningly","threatens","threats","torment","tormented","tormenter","tormenters","tormenting","tormentor","torments","torture","tortured","torturer","torturers","tortures","torturing","torturous","tribulation","tribulations","uncaring","uncaringly","uncharitable","uncompassionate","ungenerous","unhelpful","unhelpfulness","unkind","unkindness","unmerciful","victim","victimises","victimization","victimize","victimizer","victimizers","victimizes","victimizing","victims","violence","violent","vulnerability","vulnerable","wound","wounded","wounding","wounds"],"phrases":[]},"FAIRNESS.VIRTUE":{"singles":["avenge","avenged","avenger","avengers","avenges","avenging","compensate","compensated","compensates","compensating","compensation","dues","egalitarian","egalitarians","equal","equalities","equality","equalize","equalizer","equalizers","equals","equitable","equities","equity","fair","fairminded","fairness","fairplay","honest","honesty","impartial","impartiality","integrity","justice","justices","justification","justified","justifies","justify","justifying","justness","karma","law","lawful","lawfully","laws","lawyer","lawyered","lawyering","lawyers","objectiveness","parity","payback","proportional","proportionality","reciprocal","reciprocity","referee","refereed","refereeing","referees","repaid","reparation","reparations","repay","repaying","repayment","repayments","repays","restitution","retaliate","retaliated","retaliates","retaliating","retaliation","retribution","retributions","revenge","revenger","rights","sportsmanship","tribunal","tribunals","trust","trusted","trusting","trusts","trustworthiness","trustworthy","unbias","unbiased","unprejudiced","vengeance"],"phrases":["been objective","being objective","civil right","civil rights","do unto others","due process","due processes","due processing","eye for an eye","golden rule","level playing field","level playing fields","level the playing field","levels the playing field","pay back","square deal","square dealer","square dealers","square dealing","square deals","tit for tat","will share"]},"FAIRNESS.VICE":{"singles":["bamboozle","bamboozled","bamboozles","bamboozling","betray","betrayal","betrayed","betrayer","betrayers","betraying","betrays","bias","biased","biases","biasing","bigot","bigoted","bigots","bilk","bilked","bilking","bilks","blackmail","blackmailed","blackmailer","blackmailers","blackmailing","blackmails","chauvinists","cheat","cheated","cheater","cheaters","cheating","cheats","connive","connived","conniver","connivers","connives","conniving","crook","crooked","crooks","deceit","deceive","deceived","deceiver","deceivers","deceives","deceiving","deceivingly","deception","defraud","defrauded","defrauder","defrauders","defrauding","defrauds","disadvantaged","discriminate","discriminated","discriminates","discriminating","discrimination","dishonest","dishonesty","disparity","disproportion","disproportionate","disproportionately","disproportioned","disproportions","distrust","distrusted","distrustful","distrusting","distrusts","dupe","dupes","duping","duplicitous","exploit","exploitation","exploited","exploiter","exploiters","exploiting","exploits","favoritism","fleeced","fleecing","fraud","frauds","fraudulent","freeload","freeloader","freeloaders","freeloading","hoodwink","hoodwinked","hoodwinking","hoodwinks","hypocrisy","hypocrite","hypocrites","imbalance","imbalanced","imbalances","imposter","imposters","inequalities","inequality","inequities","inequity","injustice","injustices","liar","liars","lied","lying","mislead","misleader","misleaders","misleading","misleadingly","misleads","mooch","mooched","moocher","moochers","mooches","mooching","oppress","oppression","partiality","pickpocket","pickpocketed","pickpocketing","pickpockets","plagiarism","plagiaristic","prejudice","prejudiced","prejudicing","racism","racist","racists","ripoff","ripoffs","robbed","robber","robbers","robbing","robs","scam","scammed","scammer","scammers","scamming","scams","segregate","segregated","segregates","segregating","segregation","sexism","sexist","sexists","shyster","shysters","steal","stealing","steals","stole","stolen","suckered","swindle","swindled","swindler","swindlers","swindles","swindling","theft","thief","thieves","thieving","tricked","tricking","trickster","unequal","unequaled","unfair","unfairness","unjust","untrustworthiness","untrustworthy"],"phrases":["am partial","be partial","been partial","behind their back","behind their backs","being partial","con artist","con artists","did rob","double cross","double crossed","double crosser","double crossers","double crosses","double crossing","economic disparity","false advertise","false advertised","false advertisement","false advertiser","false advertisers","false advertises","false advertising","false impression","false impressions","false witness","free rider","free riders","go back on","ripped off","ripping off","rips off","stacked deck","stacked the deck","stacking the deck","stacks the deck","taking advantage","was partial","will rob"]},"LOYALTY.VIRTUE":{"singles":["allegiance","allegiances","allegiant","allied","allies","ally","belong","belonged","belonging","belongs","bowed","camaraderie","clan","clans","clique","cliques","coalition","coalitions","cohort","cohorts","collective","collectively","collectives","commune","communes","communion","communities","community","companies","companion","companions","companionship","companionships","company","comrade","comradery","comrades","congregate","congregates","congregating","congregation","congregations","corps","countries","country","cult","cults","enlist","enlisted","enlisting","enlistment","enlists","faction","factions","familiar","familiarities","familiarity","families","family","fellow","fellows","fellowship","fellowships","fidelity","follower","followers","group","grouped","grouping","groups","hazing","hazings","herd","herded","herder","herders","herding","herds","homeland","homelands","horde","hordes","indivisible","ingroup","insider","insiders","joining","kin","kinship","loyal","loyalties","loyalty","nation","nations","organization","organizations","patriot","patriots","player","pledge","pledged","pledger","pledgers","pledges","pledging","sacrifice","sacrificed","sacrifices","sacrificial","sacrificing","sect","sects","solidarities","solidarity","together","tribal","tribalism","tribe","tribes","troop","trooper","troopers","troops","troupe","troupes","undivided","unite","united","uniter","uniters","unites","uniting","unity","war","wife"],"phrases":["all for one","brothers in arms","death do us part","old glory","one for all","team player","union jack","us against them"]},"LOYALTY.VICE":{"singles":["apostate","apostates","backstab","backstabbed","backstabber","backstabbers","backstabbing","backstabs","betray","betrayed","betrayer","betrayers","betraying","betrays","deserter","deserters","deserting","desertion","disloyal","enemies","enemy","heresies","heresy","heretic","heretics","infidel","infidelity","infidels","outgroup","outgroups","outsider","outsiders","rebel","rebellion","rebellions","rebels","traitor","traitors","treacherous","treachery","treason","unfaithful","unfaithfulness","unpatriotic"],"phrases":["against us","cheat on","cheated on","cheating on","cheats on"]},"AUTHORITY.VIRTUE":{"singles":["acquiesce","acquiesced","acquiescent","acquiesces","acquiescing","adhere","adhered","adherence","adheres","adhering","admiral","admirals","allegiance","allegiances","allegiant","arrest","arrested","arresting","arrests","authorities","authority","authorize","authorized","authorizer","authorizes","authorizing","bishop","bishops","boss","bossed","bosses","bossing","bowed","bowing","bullied","bullies","bully","bullying","bullys","captain","captained","captaining","captains","caste","castes","ceo","chief","chiefs","chieftain","coerce","coerced","coerces","coercing","coercion","command","commandant","commanded","commander","commanders","commanding","commandingly","commandment","commandments","commands","compliance","compliant","compliantly","comply","control","controlled","controller","controllers","controlling","controls","covenant","covenants","dean","decree","decreeing","decrees","deference","deferential","deferentially","dictate","dictated","dictates","dictating","dictation","dictator","dictators","dominant","dominate","dominated","dominates","dominating","dominion","dominions","duties","dutiful","duty","elder","elderly","elders","emperor","emperors","empire","empires","father","fathered","fathering","fathers","forbade","forbid","forbidding","forbiddingly","forbids","govern","governed","governess","governing","governor","governors","governs","guide","guides","guiding","hierarchical","hierarchies","hierarchy","honor","honorable","honored","honoring","honors","institution","institutional","institutions","leader","leaders","leadership","lionize","lionizes","lionizing","manager","managerial","managers","master","matriarch","matriarchal","matriarchs","matriarchy","mentor","mentored","mentoring","mentors","monarch","monarchical","monarchies","monarchs","monarchy","nobility","noble","nobles","obedience","obedient","obediently","obey","obeyed","obeying","obeys","oligarch","oligarchies","oligarchs","oligarchy","oppress","order","ordered","ordering","patriarch","patriarchs","patriarchy","permission","permit","permits","police","policing","polite","politeness","pope","president","presidential","presidents","principal","principals","proper","protect","protected","protecting","protection","protector","protectors","protects","punish","punished","punisher","punishers","punishes","punishing","punishingly","punishment","punishments","punitive","queen","queens","rank","ranked","ranking","ranks","regulation","regulations","respect","respected","respectful","respectfully","respecting","respects","revere","revered","reverence","reverential","reveres","ringleader","ringleaders","ruling","servant","servants","slave","slaved","slaves","slaving","slavishly","stature","submission","submissions","submit","submits","submitted","submitter","submitters","submitting","subordinate","subordinated","subordinates","subordinating","subordination","supervise","supervised","superviser","supervisers","supervises","supervising","supervision","tradition","traditional","traitor","traitors","underling","underlings","venerate","venerated","venerates","venerating","veneration","willing","worship","worships"],"phrases":["bow before","bow down","by the book","corporate ladder","corporate ladders","divine right","do as one says","filial piety","head honcho","in charge","lead by example","lorded over","pecking order","preside over","prime minister","prime ministerial","prime ministers","social order","take orders","take up arms","toe the line","top dog","top gun","vice president","wear the crown"]},"AUTHORITY.VICE":{"singles":["anarchist","anarchistic","anarchists","anarchy","apostate","apostates","bedlam","chaos","chaotic","chaotically","disarray","disarrayed","dishonor","dishonorable","dishonored","dishonoring","dishonors","dishonouring","dishonours","disobedience","disobedient","disobey","disorder","disordered","disordering","disrespect","disrespected","disrespecting","disrespects","dissension","dissent","dissented","dissenter","dissenters","dissenting","dissents","dissident","dissidents","heresies","heresy","heretic","heretical","heretics","illegal","illegality","illegals","impolite","insubordinate","insurrection","insurrectional","insurrectionist","insurrections","lawless","lawlessness","misrule","misruled","misruling","mutinied","mutinies","mutinous","mutiny","nonconforming","nonconformist","nonconformists","nonconformity","orders","overpower","overpowered","overpowering","overpowers","overthrew","overthrow","overthrowing","overthrown","overthrows","pandemonium","permissive","permissiveness","rebel","rebelled","rebelling","rebellion","rebellions","rebels","refuse","refused","refuser","refusers","refuses","refusing","renegade","renegades","riot","rioted","rioter","rioters","rioting","riots","sedition","subversion","subvert","subverted","subverting","subverts","traditions","transgress","transgressed","transgresses","transgressing","transgression","treacherous","treachery","treason","tumult","tumultuous","unauthorized","unlawful","unlawfully","unlawfulness","unruly","uprising","uprisings"],"phrases":["rabble rouser","rabble rousers","rabble rousing","raise hell","raises hell","raising hell","rock the boat","trouble maker"]},"SANCTITY.VIRTUE":{"singles":["abstinance","abstinence","allah","almighty","angel","apostle","apostles","atone","atoned","atonement","atones","atoning","beatification","beatify","beatifying","bible","bibles","biblical","bless","blessed","blesses","blessing","blessings","blood","bloodiness","bloody","body","buddha","buddhas","buddhist","cathedral","cathedrals","catholic","catholicism","catholics","celibacy","celibate","chaste","chastity","christ","christian","christians","church","churches","clean","cleaned","cleaner","cleaners","cleaning","cleanliness","cleans","communion","consecrate","consecrated","consecrates","consecrating","consecration","decency","deification","deify","deism","deist","deists","deities","deity","devout","dignified","dignifies","dignify","dignifying","dignities","dignity","divine","divinities","divinity","elevating","enshrine","enshrined","enshrines","enshrining","eternal","eternally","exalt","exalted","exalting","exalts","exterminate","exterminated","exterminates","exterminating","extermination","exterminator","exterminators","faith","faithful","faithfully","faiths","food","foods","glories","glorious","gloriously","glory","god","goddess","goddesses","godliness","godly","gods","gospel","gospels","hallow","hallowed","hallowing","hallows","heaven","heavenly","heavens","holiness","holy","imam","imams","immaculate","immaculately","immune","immunities","immunity","jesus","koran","koranic","lord","lords","marriage","married","marries","marring","marry","marrying","mary","modesty","monasteries","monastery","monastic","monasticism","monk","monks","mosque","mosques","nobility","noble","nobles","nun","nunneries","nunnery","nuns","organic","organically","organics","orthodox","orthodoxies","orthodoxy","pastor","piety","pious","pope","pray","prayed","prayer","prayers","praying","prays","priest","priestly","priests","pristine","prophet","prophetic","prophetically","prophets","prude","pure","pureness","purification","purified","purifier","purifiers","purifies","purify","purifying","purities","purity","rabbi","rabbinical","rabbis","raw","refine","refined","refinement","refines","refining","religion","religions","religiosity","religious","religiously","repent","repented","repenting","repents","reverend","righteous","righteously","righteousness","sacred","sacredness","sacrosanct","saint","saintliness","saintly","saints","sanctified","sanctifies","sanctify","sanctifying","sanctity","scripture","scriptures","shrine","soul","soulful","souls","spiritual","spirituality","spotless","spotlessly","spotlessness","stainless","sterile","sterility","supernatural","synagogue","synagogues","tabernacle","talmudic","temperance","temple","temples","theological","theology","torah","torahs","unadulterated","unchaste","undefiled","unspoiled","unsullied","untainted","untouched","virgin","virginal","virginity","virgins","wholesome","wholesomely","wholesomeness","worship","worships","yogi","yogis"],"phrases":["higher power","holy cross","holy crosses"]},"SANCTITY.VICE":{"singles":["abhor","abhorred","abhors","addict","addicted","addicting","addiction","addictions","addicts","adulterer","adulterers","adulterous","adultery","alcoholic","alcoholics","alcoholism","apostate","apostates","barf","barfed","barfing","barfs","befoul","befouled","befouling","befouls","bm","cock","cockroach","cockroaches","cocksucker","cocksuckers","contagion","contagious","contagiously","contaminant","contaminants","contaminate","contaminated","contaminates","contaminating","contamination","corpse","corpses","corrupt","corrupted","corrupting","corruption","corrupts","crappy","cum","cunt","cunts","curse","cursed","curses","cursing","damn","damnation","damned","damning","damns","debase","debased","debases","debasing","debaucherous","debauchery","decay","decayed","decaying","decays","defile","defiled","defiler","defilers","defiles","defiling","deflower","deflowered","deflowering","deform","deformed","deforming","deformities","deformity","deforms","degradation","degrade","degraded","degraders","degrades","degrading","degradingly","deprave","depraved","depravities","depravity","desecrate","desecrated","desecrates","desecrating","desecration","desecrations","deviant","deviants","devil","dirt","dirtied","dirties","dirty","dirtying","disease","diseased","diseases","disgust","disgusted","disgusting","disgustingly","disgusts","divorce","divorced","divorces","divorcing","douchebag","douchebags","drug","drugged","drugging","drugs","dung","epidemic","epidemics","excrement","excrete","excreted","excretes","excreting","fecal","feces","fester","festered","festering","festers","filth","filthy","flesh","fornicate","fornicated","fornicating","fornication","fornicator","fornicators","foul","fuck","fucked","fucker","fuckers","fucking","fucks","gangrene","gangrenous","garbage","germ","germs","godless","gonorrhea","gross","grossness","harlot","harlots","hedonism","hedonist","hedonistic","hedonists","hell","heresies","heresy","heretic","heretical","heretics","hooker","hookers","horrific","horrifying","horror","horrors","impiety","impious","impure","impurities","impurity","incest","incestuous","incestuously","indecencies","indecency","indecent","indecently","infect","infected","infecting","infection","infections","infectiousness","infects","infest","infestation","infested","infesting","infests","leper","lepers","leprosy","lewd","lewdness","lice","manure","mar","marred","moldy","muck","mucking","mucky","mud","nausea","nauseated","nauseating","nauseatingly","nauseous","necrophilia","necrophiliac","necrophiliacs","obscene","obscenity","pandemic","pandemics","parasite","parasites","parasitic","parasitically","pathogen","pathogenic","pathogens","perverse","perversely","pervert","perverted","perverts","pestilence","phlegm","phlegmatic","phlegmatically","pigsty","plague","plagued","plagues","plaguing","profane","profanities","profanity","promiscuity","promiscuous","prostitute","prostituted","prostitutes","prostituting","prostitution","puke","puked","pukes","puking","pus","putrid","rat","rats","repugnance","repugnant","repugnantly","repulsed","repulses","repulsing","repulsive","repulsiveness","revolting","risque","rot","rotten","rottenness","rubbish","satan","satanic","satanically","scabies","scatalogical","scum","scummy","scuzz","scuzzy","sexual","sexuality","shat","shit","shite","shits","shitter","shittier","shitting","shitty","sin","sinful","sinfully","sinfulness","sinned","sinner","sinners","sinning","sins","skank","skanked","skanking","skanks","skanky","sleaze","sleaziness","sleazy","slime","slimy","slut","sluts","sluttiness","slutting","slutty","sodomy","soiled","spoil","spoiled","spoiling","spreading","stain","stained","staining","stains","sullied","sullies","sully","swear","swearing","swears","swore","taint","tainted","tainting","taints","tarnish","tarnished","tarnishes","tarnishing","tarnishment","trash","trashed","trashiness","trashing","trashy","unclean","uncleanliness","untouchable","untouchables","vermin","viral","virus","viruses","vomit","vomited","vomiting","vomits","waste","wasted","waster","wasters","wastes","wasting","whore","whored","whorehouse","whorehouses","whores","whoring"],"phrases":[]}};
+
+// Build fast lookup structures
+const MFD_SETS = {};
+const MFD_PHRASES = {};
+const MFD_KEYS = ['CARE','FAIRNESS','LOYALTY','AUTHORITY','SANCTITY'];
+const MFD_LABELS = {
+  CARE:      'Care / Harm',
+  FAIRNESS:  'Fairness / Cheating',
+  LOYALTY:   'Loyalty / Betrayal',
+  AUTHORITY: 'Authority / Subversion',
+  SANCTITY:  'Sanctity / Degradation'
+};
+
+const MFD_COLORS = {
+  CARE:      'rgba(255,220,180,0.85)',
+  FAIRNESS:  'rgba(180,220,255,0.85)',
+  LOYALTY:   'rgba(255,200,220,0.85)',
+  AUTHORITY: 'rgba(220,200,255,0.85)',
+  SANCTITY:  'rgba(255,240,160,0.95)',
+};
+
+MFD_KEYS.forEach(k => {
+  MFD_SETS[k] = {
+    virtue: new Set(MFD_RAW[k+'.VIRTUE'].singles),
+    vice:   new Set(MFD_RAW[k+'.VICE'].singles)
+  };
+  MFD_PHRASES[k] = {
+    virtue: MFD_RAW[k+'.VIRTUE'].phrases,
+    vice:   MFD_RAW[k+'.VICE'].phrases
+  };
+});
+
+// ═══════════════════════════════════════════════════════
+//  STOPWORDS
+// ═══════════════════════════════════════════════════════
+const STOPWORDS = new Set([
+  'a','an','the','and','but','or','nor','for','yet','so','as','at','by','in',
+  'of','on','to','up','it','its','be','is','am','are','was','were','been',
+  'has','have','had','do','does','did','will','would','shall','should','may',
+  'might','must','can','could','not','no','if','then','that','this','these',
+  'those','i','me','my','we','us','our','you','your','he','him','his','she',
+  'her','they','them','their','what','which','who','whom','from','with','about',
+  'into','through','during','before','after','above','below','between','out',
+  'off','over','under','again','also','just','than','too','very','more','most',
+  'other','some','such','own','same','both','all','each','few','how','when',
+  'where','why','there','here','now','only','even','any','been','being'
+]);
+
+// ═══════════════════════════════════════════════════════
+//  FILLER WORDS
+// ═══════════════════════════════════════════════════════
+const FILLER_WORDS = new Set([
+  'basically','actually','literally','honestly','frankly','clearly','obviously',
+  'simply','really','quite','rather','somewhat','fairly','pretty','generally',
+  'essentially','certainly','definitely','absolutely','totally','completely',
+  'very','extremely','incredibly','highly','truly','indeed','anyway','however',
+  'therefore','furthermore','moreover','nevertheless','nonetheless','meanwhile',
+  'subsequently','accordingly','consequently','thus','hence','perhaps','maybe',
+  'possibly','probably','apparently','seemingly','arguably','ultimately',
+  'effectively','specifically','particularly','notably','significantly',
+  'importantly','interestingly','surprisingly','unfortunately','fortunately'
+]);
+
+// ═══════════════════════════════════════════════════════
+//  NOMINALIZATIONS
+// ═══════════════════════════════════════════════════════
+const NOMINAL_SUFFIXES   = ['tion','sion','ment','ness','ity','ance','ence','ism','al','age'];
+const NOMINAL_EXCEPTIONS = new Set([
+  'nation','section','station','action','mention','attention','position','question',
+  'election','condition','function','reaction','addition','relation','tension',
+  'pension','mission','passion','lesson','reason','season','person','fashion',
+  'vision','prison','version','decision','division','occasion','provision',
+  'government','moment','comment','payment','movement','element','statement',
+  'treatment','management','development','environment','department','investment',
+  'agreement','requirement','achievement','assessment','improvement','engagement',
+  'arrangement','establishment','appointment','adjustment',
+  'happiness','sadness','goodness','darkness','illness','weakness',
+  'ability','quality','reality','activity','community','opportunity',
+  'authority','majority','minority','capacity','security','identity',
+  'responsibility','possibility','probability','visibility','sensitivity',
+  'resistance','importance','difference','experience','existence','influence',
+  'presence','absence','evidence','guidance','distance','balance','instance',
+  'performance','conference','preference','reference','sequence','consequence',
+  'intelligence','independence','confidence','patience','sentence','science',
+  'silence','violence','alliance','audience','substance','insurance','finance'
+]);
+
+// ═══════════════════════════════════════════════════════
+//  HIGHLIGHT LAYERS
+//  Sentence Type is split into three sub-layers (simple / compound / complex),
+//  each with its own color and independent toggle.
+// ═══════════════════════════════════════════════════════
+const LAYERS = [
+  { id: 'stopword',         label: 'Stopwords',          color: 'rgba(255,220,180,0.8)'  },
+  { id: 'predicate',        label: 'Deep Predicates',     color: 'rgba(180,220,255,0.8)' },
+  { id: 'sent-simple',      label: 'Sentence: Simple',    color: 'rgba(180,230,180,0.7)' },
+  { id: 'sent-compound',    label: 'Sentence: Compound',  color: 'rgba(140,195,255,0.7)' },
+  { id: 'sent-complex',     label: 'Sentence: Complex',   color: 'rgba(255,210,120,0.7)' },
+  { id: 'passive',          label: 'Passive Voice',       color: 'rgba(255,200,220,0.8)' },
+  { id: 'filler',           label: 'Filler Words',        color: 'rgba(220,200,255,0.8)' },
+  { id: 'nominal',          label: 'Nominalizations',     color: 'rgba(255,240,160,0.9)' },
+  { id: 'adverb',           label: 'Adverbs',             color: 'rgba(200,235,215,0.9)' },
+];
+
+// ═══════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════
+let analysisData = null;
+let toggleState  = {};
+let originalText = '';
+let highlightMode = 'layers'; // 'layers' | 'mfd' | 'none'
+
+// ═══════════════════════════════════════════════════════
+//  NLP HELPERS
+// ═══════════════════════════════════════════════════════
+function tagPOS(word) {
+  const w = word.toLowerCase().replace(/[^a-z]/g,'');
+  if (!w || w.length < 2) return 'other';
+  if (w.endsWith('ly') && w.length > 4) return 'adv';
+  if (['ed','ing','ise','ize','ify','en'].some(s => w.endsWith(s)) && w.length > 4) return 'verb';
+  if (['tion','sion','ment','ness','ity','ance','ence','ism','er','or','ist'].some(s => w.endsWith(s))) return 'noun';
+  if (['ful','less','ous','ive','able','ible','al','ary','ory','ic','ish'].some(s => w.endsWith(s))) return 'adj';
+  if (['s','es'].some(s => w.endsWith(s)) && w.length > 3) return 'noun';
+  return 'other';
+}
+
+function syllableCount(word) {
+  word = word.toLowerCase().replace(/[^a-z]/g,'');
+  if (word.length <= 3) return 1;
+  word = word.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, '');
+  word = word.replace(/^y/, '');
+  const m = word.match(/[aeiouy]{1,2}/g);
+  return m ? m.length : 1;
+}
+
+function isPolysyllabic(word) { return syllableCount(word) >= 3; }
+
+function isPassive(sentence) {
+  return /\b(was|were|is|are|been|be|being)\s+(\w+ly\s+)?\w+(ed|en)\b/i.test(sentence);
+}
+
+function isNominalization(word) {
+  const w = word.toLowerCase().replace(/[^a-z]/g,'');
+  if (w.length < 6) return false;
+  if (NOMINAL_EXCEPTIONS.has(w)) return false;
+  return NOMINAL_SUFFIXES.some(s => w.endsWith(s));
+}
+
+function subjectVerbDistance(sentence) {
+  const words = sentence.trim().split(/\s+/);
+  let subjectIdx = -1, verbIdx = -1;
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i].toLowerCase().replace(/[^a-z]/g,'');
+    if (subjectIdx === -1 && w.length > 2 && !STOPWORDS.has(w)) subjectIdx = i;
+    if (subjectIdx !== -1 && verbIdx === -1 && tagPOS(w) === 'verb') verbIdx = i;
+  }
+  if (subjectIdx === -1 || verbIdx === -1 || verbIdx <= subjectIdx) return 0;
+  return verbIdx - subjectIdx - 1;
+}
+
+function classifySentence(sent) {
+  const sub   = /\b(because|although|though|since|while|when|if|unless|until|after|before|as|whereas|wherever|whenever|that|which|who|whom|whose)\b/i;
+  const coord = /\b(and|but|or|nor|for|yet|so)\b/i;
+  if (sub.test(sent))   return 'complex';
+  if (coord.test(sent)) return 'compound';
+  return 'simple';
+}
+
+function smogScore(sentences, allWords) {
+  const n = sentences.length;
+  if (n < 3) return null;
+  const poly = allWords.filter(w => isPolysyllabic(w)).length;
+  return Math.round((3 + Math.sqrt(poly * (30 / n))) * 10) / 10;
+}
+
+function gunningFog(wordCount, sentCount, allWords) {
+  if (!wordCount || !sentCount) return null;
+  const FOG_EXCLUDE = new Set([
+    'another','anyone','anything','anywhere','beautiful','because','before',
+    'between','business','carefully','children','community','computer','continue',
+    'different','difficult','everyone','everything','everywhere','example',
+    'following','however','important','including','interest','introduce',
+    'listening','national','necessary','nothing','ourselves','perhaps','probably',
+    'remember','something','sometimes','somewhere','together','tomorrow',
+    'understood','university','whatever','whenever','wherever','yourself'
+  ]);
+  const complex = allWords.filter(w => isPolysyllabic(w) && !FOG_EXCLUDE.has(w.toLowerCase())).length;
+  return Math.round((0.4 * ((wordCount / sentCount) + 100 * (complex / wordCount))) * 10) / 10;
+}
+
+function gradeLabel(g) {
+  if (g === null) return '\u2014';
+  if (g <= 8)  return 'Accessible';
+  if (g <= 10) return 'High School';
+  if (g <= 13) return 'Undergrad';
+  if (g <= 16) return 'Graduate';
+  return 'Post-Graduate';
+}
+
+function gradeToPercent(g) {
+  if (g === null) return 50;
+  return Math.max(3, Math.min(97, ((g - 6) / 14) * 100));
+}
+
+// ── MFD scoring with phrase matching
+function scoreMFD(text, allWords) {
+  const lower = text.toLowerCase();
+  const results = {};
+  let totalMatches = 0;
+
+  MFD_KEYS.forEach(k => {
+    let virt = 0, vice = 0;
+
+    allWords.forEach(w => {
+      const wl = w.toLowerCase();
+      if (MFD_SETS[k].virtue.has(wl)) virt++;
+      if (MFD_SETS[k].vice.has(wl))   vice++;
+    });
+
+    MFD_PHRASES[k].virtue.forEach(ph => {
+      let idx = 0;
+      while ((idx = lower.indexOf(ph, idx)) !== -1) { virt++; idx += ph.length; }
+    });
+    MFD_PHRASES[k].vice.forEach(ph => {
+      let idx = 0;
+      while ((idx = lower.indexOf(ph, idx)) !== -1) { vice++; idx += ph.length; }
+    });
+
+    results[k] = { virtue: virt, vice: vice, total: virt + vice };
+    totalMatches += virt + vice;
+  });
+
+  return { foundations: results, totalMatches };
+}
+
+// ═══════════════════════════════════════════════════════
+//  ANALYZE
+// ═══════════════════════════════════════════════════════
+function analyze() {
+  const editor = document.getElementById('editor');
+  const raw    = editor.innerText || editor.textContent || '';
+  if (!raw.trim()) return;
+
+  originalText = raw;
+
+  const sentenceRx = /[^.!?]+[.!?]+/g;
+  const sentences  = raw.match(sentenceRx) || [raw];
+  const allWords   = raw.match(/\b[a-zA-Z]+\b/g) || [];
+  const wordCount  = allWords.length;
+  const sentCount  = sentences.length;
+  const avgSentLen = wordCount / (sentCount || 1);
+  const unique     = new Set(allWords.map(w => w.toLowerCase()));
+  const ttr        = unique.size / (wordCount || 1);
+
+  let nouns = 0, verbs = 0, adjs = 0, advs = 0;
+  allWords.forEach(w => {
+    const p = tagPOS(w);
+    if      (p === 'noun') nouns++;
+    else if (p === 'verb') verbs++;
+    else if (p === 'adj')  adjs++;
+    else if (p === 'adv')  advs++;
+  });
+
+  const smog = smogScore(sentences, allWords);
+  const fog  = gunningFog(wordCount, sentCount, allWords);
+  const mfd  = scoreMFD(raw, allWords);
+
+  const buckets = { 'Short\n<10': 0, 'Med\n10\u201320': 0, 'Long\n21\u201335': 0, 'V.Long\n36+': 0 };
+  sentences.forEach(s => {
+    const wc = (s.match(/\b[a-zA-Z]+\b/g) || []).length;
+    if      (wc < 10)  buckets['Short\n<10']++;
+    else if (wc <= 20) buckets['Med\n10\u201320']++;
+    else if (wc <= 35) buckets['Long\n21\u201335']++;
+    else               buckets['V.Long\n36+']++;
+  });
+
+  const sentData = sentences.map(s => {
+    const dist = subjectVerbDistance(s);
+    return { text: s, type: classifySentence(s), passive: isPassive(s), deepPred: dist >= 4 };
+  });
+
+  // Count per sentence type
+  const simpleCount   = sentData.filter(s => s.type === 'simple').length;
+  const compoundCount = sentData.filter(s => s.type === 'compound').length;
+  const complexCount  = sentData.filter(s => s.type === 'complex').length;
+
+  const counts = {
+    stopword:      allWords.filter(w => STOPWORDS.has(w.toLowerCase())).length,
+    predicate:     sentData.filter(s => s.deepPred).length,
+    'sent-simple':   simpleCount,
+    'sent-compound': compoundCount,
+    'sent-complex':  complexCount,
+    passive:       sentData.filter(s => s.passive).length,
+    filler:        allWords.filter(w => FILLER_WORDS.has(w.toLowerCase())).length,
+    nominal:       allWords.filter(w => isNominalization(w)).length,
+    adverb:        advs,
+  };
+
+  analysisData = {
+    wordCount, sentCount, avgSentLen, ttr, unique: unique.size,
+    smog, fog, mfd, nouns, verbs, adjs, advs,
+    buckets, sentData, allWords, counts
+  };
+
+  LAYERS.forEach(l => { if (toggleState[l.id] === undefined) toggleState[l.id] = true; });
+
+  renderTopStrip();
+  renderSidePanel();
+  renderToggles();
+  syncMasterToggles();
+  applyHighlights();
+}
+
+// ═══════════════════════════════════════════════════════
+//  RENDER TOP STRIP
+// ═══════════════════════════════════════════════════════
+function renderTopStrip() {
+  const d = analysisData;
+
+  document.getElementById('strip-words').innerHTML =
+    `<div class="strip-stat-value">${d.wordCount}</div><div class="strip-stat-label">Words</div>`;
+  document.getElementById('strip-sents').innerHTML =
+    `<div class="strip-stat-value">${d.sentCount}</div><div class="strip-stat-label">Sentences</div>`;
+  document.getElementById('strip-avg').innerHTML =
+    `<div class="strip-stat-value">${d.avgSentLen.toFixed(1)}</div><div class="strip-stat-label">Avg Length</div>`;
+  document.getElementById('strip-unique').innerHTML =
+    `<div class="strip-stat-value">${d.unique}</div><div class="strip-stat-label">Unique Words</div>`;
+
+  // Sentence-length mini-chart
+  const vals   = Object.values(d.buckets);
+  const maxVal = Math.max(...vals, 1);
+  const barH   = 32; // max bar height in px
+  document.getElementById('strip-sentlen').innerHTML = `
+    <div class="strip-sentlen-label">Sent. Length</div>
+    <div class="strip-sentlen-bars">
+      ${Object.entries(d.buckets).map(([label, count]) => {
+        const h = Math.round((count / maxVal) * barH) + 2;
+        const shortLabel = label.split('\n')[1] || label.split('\n')[0];
+        return `<div class="strip-sentlen-col">
+          <div class="strip-sentlen-bar" style="height:${h}px" title="${count} sentence${count!==1?'s':''}"></div>
+          <div class="strip-sentlen-barlabel">${shortLabel}</div>
+        </div>`;
+      }).join('')}
+    </div>`;
+
+  // POS bars
+  const total = (d.nouns + d.verbs + d.adjs + d.advs) || 1;
+  document.getElementById('strip-pos').innerHTML = [
+    { label: 'Nouns', val: d.nouns, cls: 'pos-noun' },
+    { label: 'Verbs', val: d.verbs, cls: 'pos-verb' },
+    { label: 'Adjs',  val: d.adjs,  cls: 'pos-adj'  },
+    { label: 'Advs',  val: d.advs,  cls: 'pos-adv'  },
+  ].map(r => {
+    const pct = Math.round((r.val / total) * 100);
+    return `<div class="strip-pos-row">
+      <span class="strip-pos-label">${r.label}</span>
+      <div class="strip-pos-track">
+        <div class="strip-pos-fill ${r.cls}" style="width:${pct}%"></div>
+      </div>
+      <span class="strip-pos-pct">${pct}%</span>
+    </div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════════
+//  RENDER SIDE PANEL
+// ═══════════════════════════════════════════════════════
+function renderSidePanel() {
+  const d = analysisData;
+
+  // MFD — bidirectional bars: vice (red) grows left from center, virtue (green) grows right
+  const maxSide    = Math.max(...Object.values(d.mfd.foundations).map(f => Math.max(f.virtue, f.vice)), 1);
+  const densityPct = d.wordCount > 0 ? ((d.mfd.totalMatches / d.wordCount) * 100).toFixed(1) : '0.0';
+
+  document.getElementById('mfd-wrap').innerHTML = `
+    <div class="mfd-density">
+      <span>Moral language density</span>
+      <span class="mfd-density-val">${densityPct}%</span>
+    </div>
+    ${MFD_KEYS.map(k => {
+      const val = d.mfd.foundations[k];
+      // Each half of the track is 50%; scale vice and virtue independently against maxSide
+      const vicePct   = maxSide > 0 ? (val.vice    / maxSide) * 50 : 0;
+      const virtuePct = maxSide > 0 ? (val.virtue  / maxSide) * 50 : 0;
+      const swatchColor = MFD_COLORS[k];
+      return `<div class="mfd-row">
+        <div class="mfd-row-header">
+          <span class="mfd-foundation-name" style="display:flex;align-items:center;gap:5px;">
+            <span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${swatchColor};border:1px solid rgba(0,0,0,0.12);flex-shrink:0;"></span>
+            ${MFD_LABELS[k]}
+          </span>
+          <span class="mfd-foundation-count">${val.total}</span>
+        </div>
+        <div class="mfd-track" style="position:relative;background:var(--rule);">
+          <div style="position:absolute;inset:0;display:flex;align-items:stretch;">
+            <div style="flex:1;display:flex;justify-content:flex-end;align-items:stretch;">
+              <div style="width:${vicePct}%;background:#c47a7a;border-radius:3px 0 0 3px;min-width:${val.vice>0?1:0}px;"></div>
+            </div>
+            <div style="width:1px;background:rgba(0,0,0,0.15);flex-shrink:0;"></div>
+            <div style="flex:1;display:flex;align-items:stretch;">
+              <div style="width:${virtuePct}%;background:#7aab7a;border-radius:0 3px 3px 0;min-width:${val.virtue>0?1:0}px;"></div>
+            </div>
+          </div>
+        </div>
+        <div class="mfd-sub">
+          <span class="mfd-sub-vice">\u25AA Vice ${val.vice}</span>
+          <span class="mfd-sub-virtue">\u25AA Virtue ${val.virtue}</span>
+        </div>
+      </div>`;
+    }).join('')}`;
+
+  // Readability
+  const smogNote = d.sentCount < 30
+    ? ` <span style="font-size:8px;color:#aaa;">(${d.sentCount} sent.)</span>` : '';
+
+  document.getElementById('readability-wrap').innerHTML = `
+    <div class="readability-row">
+      <div class="readability-row-header">
+        <span class="readability-name">SMOG${smogNote}</span>
+        <span class="readability-score-val">Grade ${d.smog !== null ? d.smog : '\u2014'}</span>
+      </div>
+      <div class="readability-track">
+        <div class="readability-needle" style="left:${gradeToPercent(d.smog)}%"></div>
+      </div>
+      <div class="readability-axis">
+        <span>6</span><span>${gradeLabel(d.smog)}</span><span>20+</span>
+      </div>
+    </div>
+    <div class="readability-row" style="margin-top:4px;">
+      <div class="readability-row-header">
+        <span class="readability-name">Gunning Fog</span>
+        <span class="readability-score-val">Grade ${d.fog !== null ? d.fog : '\u2014'}</span>
+      </div>
+      <div class="readability-track">
+        <div class="readability-needle" style="left:${gradeToPercent(d.fog)}%"></div>
+      </div>
+      <div class="readability-axis">
+        <span>6</span><span>${gradeLabel(d.fog)}</span><span>20+</span>
+      </div>
+    </div>`;
+
+  // TTR
+  const ttrPct = Math.round(d.ttr * 100);
+  document.getElementById('ttr-wrap').innerHTML = `
+    <div class="ttr-track"><div class="ttr-fill" style="width:${ttrPct}%"></div></div>
+    <div class="ttr-label"><span>Repetitive</span><span>${ttrPct}%</span><span>Varied</span></div>`;
+}
+
+// ═══════════════════════════════════════════════════════
+//  TOGGLES  &  HIGHLIGHT MODE
+// ═══════════════════════════════════════════════════════
+function renderToggles() {
+  document.getElementById('toggles-container').innerHTML = LAYERS.map(l => `
+    <div class="toggle-row">
+      <label class="toggle-label">
+        <span class="toggle-swatch" style="background:${l.color}"></span>
+        ${l.label}
+      </label>
+      <span class="toggle-count">${analysisData.counts[l.id]}</span>
+      <label class="switch">
+        <input type="checkbox" ${toggleState[l.id] ? 'checked' : ''}
+          onchange="onToggle('${l.id}', this.checked)">
+        <span class="switch-track"></span>
+      </label>
+    </div>`).join('');
+}
+
+function onToggle(id, checked) {
+  toggleState[id] = checked;
+  applyHighlights();
+}
+
+function onMasterToggle(group, checked) {
+  if (!analysisData) return;
+
+  if (checked) {
+    highlightMode = group;
+    const other = group === 'layers' ? 'mfd' : 'layers';
+    const otherChk = document.getElementById('master-' + other);
+    if (otherChk) otherChk.checked = false;
+
+    document.getElementById('panel-layers').classList.toggle('layer-inactive', group !== 'layers');
+    document.getElementById('panel-mfd').classList.toggle('layer-inactive', group !== 'mfd');
+  } else {
+    highlightMode = 'none';
+    document.getElementById('panel-layers').classList.remove('layer-inactive');
+    document.getElementById('panel-mfd').classList.remove('layer-inactive');
+  }
+
+  applyHighlights();
+}
+
+function syncMasterToggles() {
+  const ml = document.getElementById('master-layers');
+  const mm = document.getElementById('master-mfd');
+  if (ml) ml.checked = (highlightMode === 'layers');
+  if (mm) mm.checked = (highlightMode === 'mfd');
+  document.getElementById('panel-layers').classList.toggle('layer-inactive', highlightMode === 'mfd');
+  document.getElementById('panel-mfd').classList.toggle('layer-inactive', highlightMode === 'layers');
+}
+
+// ═══════════════════════════════════════════════════════
+//  HIGHLIGHTING
+// ═══════════════════════════════════════════════════════
+function applyHighlights() {
+  if (!analysisData) return;
+  const editor = document.getElementById('editor');
+  const raw    = originalText;
+
+  if (highlightMode === 'none') {
+    editor.innerHTML = escapeHtml(raw);
+    return;
+  }
+
+  if (highlightMode === 'mfd') {
+    editor.innerHTML = applyMFDHighlights(raw);
+    return;
+  }
+
+  // ── layers mode ──────────────────────────────────────
+  const sentRx   = /([^.!?]+[.!?]+)/g;
+  const segments = [];
+  let lastIndex  = 0, m;
+  sentRx.lastIndex = 0;
+
+  while ((m = sentRx.exec(raw)) !== null) {
+    if (m.index > lastIndex) segments.push({ type: 'gap', text: raw.slice(lastIndex, m.index) });
+    segments.push({ type: 'sentence', text: m[1] });
+    lastIndex = sentRx.lastIndex;
+  }
+  if (lastIndex < raw.length) segments.push({ type: 'gap', text: raw.slice(lastIndex) });
+
+  let sentIdx = 0;
+  const result = segments.map(seg => {
+    if (seg.type === 'gap') return escapeHtml(seg.text);
+    const sd = analysisData.sentData[sentIdx] || {};
+    sentIdx++;
+    let annotated = annotateWords(seg.text, sd);
+
+    // Apply sentence-type highlight only for the matching sub-layer toggle
+    if (sd.type) {
+      const layerId = 'sent-' + sd.type;
+      if (toggleState[layerId])
+        annotated = `<span class="hl-sent-${sd.type}">${annotated}</span>`;
+    }
+    if (toggleState['passive'] && sd.passive)
+      annotated = `<span class="hl-passive">${annotated}</span>`;
+    return annotated;
+  }).join('');
+
+  editor.innerHTML = result;
+}
+
+function applyMFDHighlights(raw) {
+  const lower = raw.toLowerCase();
+  const hits  = [];
+
+  MFD_KEYS.forEach(k => {
+    const cls = 'hl-mfd-' + k.toLowerCase();
+
+    ['virtue','vice'].forEach(polarity => {
+      MFD_PHRASES[k][polarity].forEach(ph => {
+        let idx = 0;
+        while ((idx = lower.indexOf(ph, idx)) !== -1) {
+          hits.push({ start: idx, end: idx + ph.length, cls });
+          idx += ph.length;
+        }
+      });
+    });
+  });
+
+  const wordRx = /\b[a-zA-Z]+\b/g;
+  let wm;
+  while ((wm = wordRx.exec(raw)) !== null) {
+    const wl  = wm[0].toLowerCase();
+    const ws  = wm.index;
+    const we  = ws + wm[0].length;
+    if (hits.some(h => h.start <= ws && h.end >= we)) continue;
+
+    for (const k of MFD_KEYS) {
+      if (MFD_SETS[k].virtue.has(wl) || MFD_SETS[k].vice.has(wl)) {
+        hits.push({ start: ws, end: we, cls: 'hl-mfd-' + k.toLowerCase() });
+        break;
+      }
+    }
+  }
+
+  if (!hits.length) return escapeHtml(raw);
+
+  hits.sort((a, b) => a.start - b.start || (b.end - b.start) - (a.end - a.start));
+  const merged = [];
+  let lastEnd = -1;
+  hits.forEach(h => {
+    if (h.start >= lastEnd) { merged.push(h); lastEnd = h.end; }
+  });
+
+  let out = '';
+  let pos = 0;
+  merged.forEach(h => {
+    if (h.start > pos) out += escapeHtml(raw.slice(pos, h.start));
+    out += `<span class="${h.cls}">${escapeHtml(raw.slice(h.start, h.end))}</span>`;
+    pos = h.end;
+  });
+  if (pos < raw.length) out += escapeHtml(raw.slice(pos));
+  return out;
+}
+
+function annotateWords(sentText, sd) {
+  const tokens = sentText.split(/(\s+|[.,;:!?'"()\-\u2013\u2014])/);
+  return tokens.map(tok => {
+    if (!tok || /^\s+$/.test(tok) || /^[.,;:!?'"()\-\u2013\u2014]+$/.test(tok))
+      return escapeHtml(tok);
+    const wLow    = tok.toLowerCase();
+    const classes = [];
+    if (toggleState['stopword']  && STOPWORDS.has(wLow))       classes.push('hl-stopword');
+    if (toggleState['filler']    && FILLER_WORDS.has(wLow))     classes.push('hl-filler');
+    if (toggleState['nominal']   && isNominalization(tok))       classes.push('hl-nominal');
+    if (toggleState['adverb']    && tagPOS(tok) === 'adv')       classes.push('hl-adverb');
+    if (toggleState['predicate'] && sd.deepPred && tagPOS(tok) === 'verb')
+      classes.push('hl-predicate');
+    if (!classes.length) return escapeHtml(tok);
+    return `<span class="${classes.join(' ')}">${escapeHtml(tok)}</span>`;
+  }).join('');
+}
+
+function escapeHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;')
+            .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ═══════════════════════════════════════════════════════
+//  CLEAR
+// ═══════════════════════════════════════════════════════
+function clearAll() {
+  const editor = document.getElementById('editor');
+  if (originalText) editor.innerText = originalText;
+  analysisData  = null;
+  toggleState   = {};
+  highlightMode = 'layers';
+
+  document.getElementById('strip-words').innerHTML  = '<div class="strip-stat-value" style="color:var(--muted)">\u2014</div><div class="strip-stat-label">Words</div>';
+  document.getElementById('strip-sents').innerHTML  = '<div class="strip-stat-value" style="color:var(--muted)">\u2014</div><div class="strip-stat-label">Sentences</div>';
+  document.getElementById('strip-avg').innerHTML    = '<div class="strip-stat-value" style="color:var(--muted)">\u2014</div><div class="strip-stat-label">Avg Length</div>';
+  document.getElementById('strip-unique').innerHTML = '<div class="strip-stat-value" style="color:var(--muted)">\u2014</div><div class="strip-stat-label">Unique Words</div>';
+  document.getElementById('strip-sentlen').innerHTML = '<div class="strip-empty" style="font-size:9px;">\u2014</div>';
+  document.getElementById('strip-pos').innerHTML    = '<div class="strip-empty">Run analysis to see breakdown.</div>';
+  document.getElementById('toggles-container').innerHTML = '<div class="empty-state">Run analysis to enable.</div>';
+  document.getElementById('mfd-wrap').innerHTML     = '<div class="empty-state">Run analysis to see foundations.</div>';
+  document.getElementById('readability-wrap').innerHTML = '<div class="empty-state">Run analysis to see scores.</div>';
+  document.getElementById('ttr-wrap').innerHTML     = '<div class="empty-state">Run analysis to see score.</div>';
+
+  const ml = document.getElementById('master-layers');
+  const mm = document.getElementById('master-mfd');
+  if (ml) ml.checked = true;
+  if (mm) mm.checked = false;
+  document.getElementById('panel-layers').classList.remove('layer-inactive');
+  document.getElementById('panel-mfd').classList.remove('layer-inactive');
+}
+
+// ═══════════════════════════════════════════════════════
+//  HELP DRAWER
+// ═══════════════════════════════════════════════════════
+function toggleHelp() {
+  const drawer  = document.getElementById('help-drawer');
+  const overlay = document.getElementById('help-overlay');
+  const isOpen  = drawer.classList.contains('open');
+  drawer.classList.toggle('open', !isOpen);
+  overlay.classList.toggle('open', !isOpen);
+}
+
+// ═══════════════════════════════════════════════════════
+//  AUTO-ANALYZE ON PASTE
+// ═══════════════════════════════════════════════════════
+document.getElementById('editor').addEventListener('paste', () => {
+  setTimeout(analyze, 50);
+});
+</script>
+</body>
+</html>
